@@ -1,0 +1,5 @@
+.DS_Store
+go-web-scraper
+.env
+notes.txt
+thunder-tests/
