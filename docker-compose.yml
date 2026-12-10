@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: golang-web-scraper
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin1234
+      POSTGRES_DB: web-scraper
+    ports:
+      - "5432:5432"
+    volumes:
+      - web-scraper:/var/lib/postgresql/data
+
+volumes:
+  web-scraper:
