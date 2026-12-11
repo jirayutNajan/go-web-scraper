@@ -1,0 +1,62 @@
+package main
+
+import (
+	"context"
+	"log"
+	"sync"
+	"time"
+
+	"github.com/jirayutNajan/go-web-scraper/internal/database"
+)
+
+// long running job
+// running in the background on server run
+
+func startScraping(
+	db *database.Queries,
+	concurrency int, // how many goroutine to scrape
+	timeBetweenRequest time.Duration, // time between request
+) {
+	log.Printf("Scraping on %v goroutine every %s duration", concurrency, timeBetweenRequest)
+	ticker := time.NewTicker(timeBetweenRequest)
+	// for ; ; is while loop
+	// for x ; x ; cmd() => this ticker.C will wait until new time come from ticker
+	for ; ; <-ticker.C {
+		feeds, err := db.GetNextFeedsToFetch(context.Background(), int32(concurrency))
+		if err != nil {
+			log.Println("error fetching feeds:", err)
+			continue
+		}
+
+		// wait group is fro limit the concurrency
+		// if not exist the concurrency will not be the same as the vairable
+		wg := &sync.WaitGroup{}
+		for _, feed := range feeds {
+			wg.Add(1)
+
+			go scrapeFeed(db, wg, feed)
+		}
+		wg.Wait()
+	}
+}
+
+func scrapeFeed(db *database.Queries, wg *sync.WaitGroup, feed database.Feed) {
+	defer wg.Done()
+
+	_, err := db.MarkFeedAsFetched(context.Background(), feed.ID)
+	if err != nil {
+		log.Println("Error marking feed as Fetched: ", err)
+		return
+	}
+
+	RSSFeed, err := urlToFeed(feed.Url)
+	if err != nil {
+		log.Println("Error fetching feed", err)
+		return
+	}
+
+	for _, item := range RSSFeed.Channel.Item {
+		log.Println("Found Post", item.Title, "on feed", feed.Name)
+	}
+	log.Printf("Feed %s collected, %v posts found", feed.Name, len(RSSFeed.Channel.Item))
+}
