@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,4 +40,25 @@ func (apiCfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r* http.Reques
 
 func (apiCfg *apiConfig) handlerGetUser(w http.ResponseWriter, r *http.Request, user database.User) {
 	respondWithJSON(w, 200, databaseUserToUser(user))
+}
+
+func (apiCfg *apiConfig) handlerGetPostsForUser(w http.ResponseWriter, r *http.Request, user database.User) {
+	query := r.URL.Query()
+	limitQuery := query.Get("limit")
+	limit := 10
+	if limitQuery != "" {
+		limit, _ = strconv.Atoi(limitQuery)
+	}
+	
+
+	posts, err := apiCfg.DB.GetPostsForUser(r.Context(), database.GetPostsForUserParams{
+		UserID: user.ID,
+		Limit: int32(limit),
+	})
+	if err != nil {
+		respondWithError(w, 500, "Couldn't get post")
+		return
+	}
+
+	respondWithJSON(w, 200, databasePostsToPosts(posts))
 }
